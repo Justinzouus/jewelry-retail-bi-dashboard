@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>流量转化情况 | 合并模块原型</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: #f0f2f6; font-family: 'Inter', system-ui, -apple-system, sans-serif; padding: 24px 32px; color: #1a2634; }
+        .dashboard { max-width: 1600px; margin: 0 auto; }
+
+        /* ====== 全局头部 ====== */
+        .global-header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 20px; flex-wrap: wrap; gap: 16px; }
+        .title-section h1 { font-size: 24px; font-weight: 600; background: linear-gradient(135deg, #1e3c72, #2b4c7c); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+        /* ====== 通用卡片 ====== */
+        .card { background: white; border-radius: 24px; padding: 20px 24px; margin-bottom: 28px; box-shadow: 0 4px 12px rgba(0,0,0,0.03); }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-left: 4px solid #2b5f8a; padding-left: 16px; }
+
+        /* ====== 描述框 ====== */
+        .desc-box { background: #f6f9fe; border-radius: 16px; padding: 12px 18px; margin-bottom: 16px; font-size: 13px; border: 1px solid #e5edf5; line-height: 1.8; }
+
+        /* ====== AI总结 ====== */
+        .ai-summary { background: #f9fafc; padding: 12px 16px; border-radius: 20px; margin-bottom: 16px; font-size: 14px; border-left: 4px solid #2b5f8a; }
+
+        /* ====== 筛选器 ====== */
+        .module-filters { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; padding-bottom: 12px; border-bottom: 1px solid #eef2f8; }
+        .filter-group { display: flex; align-items: center; gap: 8px; background: #f8f9fc; padding: 6px 14px; border-radius: 32px; font-size: 13px; }
+        .filter-group select { border: 1px solid #dde4ee; border-radius: 16px; padding: 4px 10px; font-size: 13px; background: white; }
+
+        /* ====== Tab按钮 ====== */
+        .tabs { display: flex; gap: 0; margin-bottom: 20px; border-bottom: 2px solid #e2e8f0; }
+        .tab-btn { padding: 10px 28px; font-weight: 500; font-size: 15px; background: none; border: none; cursor: pointer; color: #6c7a8a; position: relative; transition: color 0.2s; }
+        .tab-btn.active { color: #1e3c72; font-weight: 600; }
+        .tab-btn.active::after { content: ''; position: absolute; bottom: -2px; left: 0; right: 0; height: 3px; background: #1e3c72; border-radius: 2px 2px 0 0; }
+        .tab-btn:hover { color: #1e3c72; }
+
+        /* ====== Tab内容 ====== */
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        /* ====== 指标卡 ====== */
+        .kpi-grid { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 20px; }
+        .kpi-card { background: #ffffff; border-radius: 18px; padding: 12px 16px; border: 1px solid #eef2f8; cursor: pointer; flex: 1 1 170px; min-width: 150px; transition: all 0.15s; }
+        .kpi-card:hover { border-color: #2b5f8a; background: #fcfdff; box-shadow: 0 2px 8px rgba(43,95,138,0.08); }
+        .kpi-card.active { border-color: #2b5f8a; background: #f0f6ff; }
+        .kpi-title { font-size: 12px; color: #5f6f80; font-weight: 500; }
+        .kpi-value { font-size: 22px; font-weight: 700; margin: 6px 0 4px; }
+        .kpi-sub { font-size: 11px; color: #6c7a8a; line-height: 1.4; }
+
+        /* ====== 颜色 ====== */
+        .positive-number { color: #e53e3e; }
+        .negative-number { color: #2e7d64; }
+
+        /* ====== 组合图容器 ====== */
+        .combined-chart-container { background: #fafcff; border-radius: 20px; padding: 16px; margin: 20px 0; border: 1px solid #eef2f8; }
+        .chart-header { font-size: 14px; font-weight: 600; color: #2c3f4f; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+        .chart-header span { font-weight: 400; font-size: 13px; color: #6c7a8a; }
+
+        /* ====== 漏斗+趋势布局 ====== */
+        .funnel-layout { display: flex; flex-wrap: wrap; gap: 24px; margin: 20px 0; }
+        .funnel-chart-box { flex: 1; min-width: 280px; }
+        .funnel-trend-box { flex: 1.5; min-width: 320px; }
+
+        /* ====== 表格 ====== */
+        .data-table { width: 100%; border-collapse: collapse; font-size: 13px; display: block; overflow-x: auto; white-space: nowrap; }
+        .data-table th, .data-table td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #edf2f7; white-space: nowrap; }
+        .data-table th { background: #f8fafd; font-weight: 600; color: #2c3f4f; position: sticky; top: 0; }
+        .data-table tbody tr:hover { background: #f5f8fc; }
+        .data-table .row-total { background: #f0f4fa; font-weight: 600; }
+        .data-table .row-sub { color: #5f6f80; font-size: 12px; }
+
+        /* ====== 跳转链接 ====== */
+        .jump-link { color: #2b5f8a; font-weight: 500; cursor: pointer; text-decoration: underline; }
+        .jump-link:hover { color: #1e3c72; }
+
+        /* ====== 说明小标签 ====== */
+        .section-label { font-size: 13px; color: #5f6f80; margin-bottom: 8px; padding-left: 4px; }
+
+        @media (max-width: 1000px) { body { padding: 16px; } .kpi-card { flex: 1 1 140px; min-width: 120px; } }
+    </style>
+</head>
+<body>
+<div class="dashboard">
+
+    <!-- ===================== 全局头部 ===================== -->
+    <div class="global-header">
+        <div class="title-section">
+            <h1>🔄 流量转化情况</h1>
+            <p>流量入口 &times; 渠道转化 &times; 营销花费</p>
+        </div>
+        <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;">
+            <div style="background:white;padding:10px 18px;border-radius:28px;box-shadow:0 2px 6px rgba(0,0,0,0.04);display:flex;align-items:center;gap:10px;font-size:13px;">
+                <label>📅 日期：</label>
+                <input type="date" value="2026-05-01" id="globalDateStart"> <span>~</span>
+                <input type="date" value="2026-05-13" id="globalDateEnd">
+            </div>
+            <div style="background:white;padding:10px 18px;border-radius:28px;box-shadow:0 2px 6px rgba(0,0,0,0.04);display:flex;gap:8px;">
+                <span class="gran-item" style="padding:6px 14px;border-radius:32px;font-size:13px;cursor:pointer;background:#f1f3f7;" onclick="setGranularity(this)">年</span>
+                <span class="gran-item" style="padding:6px 14px;border-radius:32px;font-size:13px;cursor:pointer;background:#f1f3f7;" onclick="setGranularity(this)">季度</span>
+                <span class="gran-item active" style="padding:6px 14px;border-radius:32px;font-size:13px;cursor:pointer;background:#1e3c72;color:white;" onclick="setGranularity(this)">月</span>
+                <span class="gran-item" style="padding:6px 14px;border-radius:32px;font-size:13px;cursor:pointer;background:#f1f3f7;" onclick="setGranularity(this)">周</span>
+                <span class="gran-item" style="padding:6px 14px;border-radius:32px;font-size:13px;cursor:pointer;background:#f1f3f7;" onclick="setGranularity(this)">天</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================== 流量转化情况 主模块 ===================== -->
+    <div class="card">
+        <div class="card-header"><h3>🔄 流量转化情况</h3><span>红正绿负</span></div>
+
+        <!-- 简述 -->
+        <div class="desc-box">
+            📌 流量概况展示流量入口以及对应的营销花费，主要回答以下问题:<br>
+            1. 时间周期内，全渠道的流量入口变化情况和流量质量情况<br>
+            2. 推广渠道的曝光转化情况、花费结构、回报率情况<br>
+            3. 运营渠道的内容发布量+内容质量<br>
+            4. 自然渠道的曝光情况和占比（与推广渠道对比）
+        </div>
+
+        <!-- AI总结 -->
+        <div class="ai-summary">
+            <strong>🤖 AI总结：</strong>
+            线上整体UV环比下降8%，主因抖音渠道下跌30%（贡献75%跌幅），小红书UV上涨25%但体量不足弥补。加购率下降5%，支付转化率环比+0.3pp，客单价持平。<br>
+            线下进店率环比下降3%，主因进店客流减少，过店客流持平。华南区进店率下降最明显。<br>
+            <span class="jump-link">→ 查看抖音渠道明细</span>
+            <span class="jump-link">→ 查看华南区线下漏斗</span>
+        </div>
+
+        <!-- 渠道筛选 -->
+        <div class="module-filters">
+            <div class="filter-group">
+                <span>📢 渠道：</span>
+                <select id="channelFilter" onchange="onChannelFilterChange()">
+                    <option value="全部" selected>全部</option>
+                    <option value="大中华区零售">大中华区零售</option>
+                    <option value="大中华区电商">大中华区电商</option>
+                    <option value="欧美区">欧美区</option>
+                    <option value="新兴国家区">新兴国家区</option>
+                    <option value="亚太区">亚太区</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- ====== Tab 切换 ====== -->
+        <div class="tabs">
+            <button class="tab-btn active" data-tab="online" onclick="switchTab('online', this)">线上</button>
+            <button class="tab-btn" data-tab="offline" onclick="switchTab('offline', this)">线下</button>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- ============ 线上 Tab 内容 =============== -->
+        <!-- ========================================== -->
+        <div class="tab-content active" id="tab-online">
+
+            <!-- 核心指标卡 -->
+            <div class="section-label">📊 核心指标</div>
+            <div class="kpi-grid" id="onlineKpiGrid"></div>
+
+            <!-- 趋势图 -->
+            <div class="combined-chart-container">
+                <div class="chart-header">📈 趋势图（同比上周期）<span id="onlineTrendLabel">点击指标卡查看对应趋势</span></div>
+                <div id="onlineTrendChart" style="height: 320px;"></div>
+            </div>
+
+            <!-- 漏斗 + 趋势 -->
+            <div class="section-label">🔄 线上漏斗 &amp; 转化趋势</div>
+            <div class="funnel-layout">
+                <div class="funnel-chart-box">
+                    <div id="onlineFunnelChart" style="height: 320px;"></div>
+                </div>
+                <div class="funnel-trend-box">
+                    <p style="font-size:13px;color:#6c7a8a;margin-bottom:8px;">💡 点击漏斗环节查看对应转化率趋势</p>
+                    <div id="onlineFunnelTrendChart" style="height: 280px;"></div>
+                </div>
+            </div>
+
+            <!-- 明细表格 -->
+            <div class="section-label">📋 流量主入口明细（社交平台 + 按渠道分批汇总）<span style="font-size:11px;color:#8f9eae;margin-left:8px;">点击行可下钻</span></div>
+            <div style="overflow-x:auto;">
+                <table class="data-table" id="onlineDetailTable">
+                    <thead>
+                        <tr>
+                            <th>流量入口/渠道</th>
+                            <th>PV | 占比</th>
+                            <th>UV | 占比</th>
+                            <th>支付转化率</th>
+                            <th>平均订单金额</th>
+                            <th>平均订单商品数</th>
+                            <th>平均访问时长</th>
+                            <th>营销花费 <span class="jump-link" style="font-size:11px;">→营销</span></th>
+                            <th>品牌内容发布量 <span class="jump-link" style="font-size:11px;">→品牌营销</span></th>
+                        </tr>
+                    </thead>
+                    <tbody id="onlineTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- ============ 线下 Tab 内容 =============== -->
+        <!-- ========================================== -->
+        <div class="tab-content" id="tab-offline">
+
+            <!-- 核心指标卡 -->
+            <div class="section-label">📊 核心指标</div>
+            <div class="kpi-grid" id="offlineKpiGrid"></div>
+
+            <!-- 趋势图 -->
+            <div class="combined-chart-container">
+                <div class="chart-header">📈 趋势图（同比上周期）<span id="offlineTrendLabel">点击指标卡查看对应趋势</span></div>
+                <div id="offlineTrendChart" style="height: 320px;"></div>
+            </div>
+
+            <!-- 漏斗 + 趋势 -->
+            <div class="section-label">🔄 线下漏斗 &amp; 转化趋势</div>
+            <div class="funnel-layout">
+                <div class="funnel-chart-box">
+                    <div id="offlineFunnelChart" style="height: 320px;"></div>
+                </div>
+                <div class="funnel-trend-box">
+                    <p style="font-size:13px;color:#6c7a8a;margin-bottom:8px;">💡 点击漏斗环节查看对应转化率趋势</p>
+                    <div id="offlineFunnelTrendChart" style="height: 280px;"></div>
+                </div>
+            </div>
+
+            <!-- 明细表格（下钻到大区） -->
+            <div class="section-label">📋 各大区流量转化明细<span style="font-size:11px;color:#8f9eae;margin-left:8px;">点击行可下钻到区域/门店</span></div>
+            <div style="overflow-x:auto;">
+                <table class="data-table" id="offlineDetailTable">
+                    <thead>
+                        <tr>
+                            <th>大区</th>
+                            <th>过店客流</th>
+                            <th>进店客流</th>
+                            <th>进店率</th>
+                            <th>接待客流</th>
+                            <th>咨询客流</th>
+                            <th>支付转化率</th>
+                            <th>预约数</th>
+                            <th>成交客户数</th>
+                            <th>成交金额</th>
+                        </tr>
+                    </thead>
+                    <tbody id="offlineTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+    </div><!-- /card -->
+</div><!-- /dashboard -->
+
+<script>
+// ===================== 辅助函数 =====================
+function fmtTrend(t) {
+    if (!t || t === '—') return '—';
+    let pos = t.includes('+') || (!t.includes('-') && parseFloat(t) > 0);
+    return '<span class="' + (pos ? 'positive-number' : 'negative-number') + '">' + t + '</span>';
+}
+
+function setGranularity(el) {
+    document.querySelectorAll('.gran-item').forEach(e => { e.style.background = '#f1f3f7'; e.style.color = ''; });
+    el.style.background = '#1e3c72'; el.style.color = 'white';
+}
+
+// ===================== Tab 切换 =====================
+function switchTab(tabName, btn) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + tabName).classList.add('active');
+    // 延迟渲染图表避免容器尺寸为0
+    setTimeout(() => {
+        if (tabName === 'online') { renderOnlineFunnel(); renderOnlineFunnelTrend(0); }
+        else { renderOfflineFunnel(); renderOfflineFunnelTrend(0); }
+    }, 50);
+}
+
+function onChannelFilterChange() {
+    // 可扩展：根据渠道筛选更新数据
+    let v = document.getElementById('channelFilter').value;
+    console.log('渠道切换:', v);
+}
+
+// ===================== 月份 =====================
+const months = ['05月','06月','07月','08月','09月','10月','11月','12月','01月','02月','03月','04月'];
+
+// ===================== 线上指标卡数据 =====================
+const onlineKpiData = [
+    { id:'pv', title:'PV', value:'420.49万', sub:'环比:-3.4% 同比:-13.8%',
+      curr:[450,430,420,415,410,408,405,402,420,418,419,420],
+      last:[500,485,470,460,455,448,445,442,460,465,470,480] },
+    { id:'uv', title:'UV', value:'73.57万', sub:'环比:-8% 同比:-13.8%',
+      curr:[85,83,80,78,76,74,73,72,73,73.5,73.6,73.57],
+      last:[98,95,93,90,88,86,85,84,84,85,86,87] },
+    { id:'payRate', title:'支付转化率', value:'3.84%', sub:'环比:+0.3pp 同比:-0.5pp',
+      curr:[3.2,3.3,3.4,3.5,3.5,3.6,3.7,3.7,3.8,3.8,3.82,3.84],
+      last:[4.0,4.1,4.2,4.3,4.3,4.2,4.1,4.0,4.1,4.2,4.3,4.34] },
+    { id:'avgOrderAmt', title:'平均订单金额', value:'¥6,944', sub:'环比:持平 同比:-2.1%\n(订单数:3,100)',
+      curr:[7200,7150,7100,7050,7000,6980,6960,6950,6945,6944,6944,6944],
+      last:[7400,7350,7300,7250,7200,7150,7100,7050,7040,7030,7020,7010] },
+    { id:'avgOrderQty', title:'平均订单商品数', value:'1.52件', sub:'环比:-0.05 同比:-0.08\n(销量:4,712)',
+      curr:[1.65,1.63,1.61,1.59,1.58,1.57,1.56,1.55,1.54,1.53,1.52,1.52],
+      last:[1.72,1.71,1.70,1.69,1.68,1.67,1.66,1.65,1.64,1.63,1.62,1.60] },
+    { id:'avgDuration', title:'平均访问时长', value:'102s', sub:'环比:-2s 同比:-5s',
+      curr:[115,113,110,108,107,106,105,104,103,102,102,102],
+      last:[120,119,118,117,116,115,114,113,112,111,110,107] }
+];
+
+// ===================== 线上趋势图 =====================
+let onlineTrendChartInstance = null;
+function renderOnlineKpis() {
+    let grid = document.getElementById('onlineKpiGrid');
+    grid.innerHTML = onlineKpiData.map((m, i) =>
+        '<div class="kpi-card' + (i === 0 ? ' active' : '') + '" data-idx="' + i + '" onclick="selectOnlineKpi(this,' + i + ')">' +
+        '<div class="kpi-title">' + m.title + '</div>' +
+        '<div class="kpi-value">' + m.value + '</div>' +
+        '<div class="kpi-sub">' + m.sub.replace(/\n/g, '<br>') + '</div>' +
+        '</div>'
+    ).join('');
+    renderOnlineTrend(0);
+}
+function selectOnlineKpi(el, idx) {
+    document.querySelectorAll('#onlineKpiGrid .kpi-card').forEach(c => c.classList.remove('active'));
+    el.classList.add('active');
+    renderOnlineTrend(idx);
+}
+function renderOnlineTrend(idx) {
+    let m = onlineKpiData[idx];
+    document.getElementById('onlineTrendLabel').innerText = '当前: ' + m.title;
+    if (onlineTrendChartInstance) onlineTrendChartInstance.dispose();
+    onlineTrendChartInstance = echarts.init(document.getElementById('onlineTrendChart'));
+    onlineTrendChartInstance.setOption({
+        tooltip: { trigger: 'axis' },
+        legend: { data: [m.title + ' (本期)', m.title + ' (去年同期)'], top: 5 },
+        grid: { top: 40, bottom: 30, left: 50, right: 20 },
+        xAxis: { type: 'category', data: months },
+        yAxis: { type: 'value' },
+        series: [
+            { name: m.title + ' (本期)', type: 'line', data: m.curr, smooth: true, lineStyle: { width: 3 }, itemStyle: { color: '#1e3c72' }, areaStyle: { color: 'rgba(30,60,114,0.06)' } },
+            { name: m.title + ' (去年同期)', type: 'line', data: m.last, smooth: true, lineStyle: { type: 'dashed', width: 2 }, itemStyle: { color: '#a0b4cc' } }
+        ]
+    });
+}
+
+// ===================== 线上漏斗 =====================
+const onlineFunnelSteps = [
+    { name: 'PV', value: 420490, color: '#1e3c72' },
+    { name: 'UV', value: 73570, color: '#2b5f8a' },
+    { name: '加购', value: 12500, color: '#3a7cc4' },
+    { name: '下单', value: 3200, color: '#5a9bd5' },
+    { name: '支付', value: 2825, color: '#7ec4e8' }
+];
+// 各步骤转化率趋势
+const onlineFunnelTrends = [
+    { name: 'PV→UV转化率', data: [17.5,17.6,17.7,17.7,17.6,17.6,17.5,17.5,17.4,17.4,17.4,17.5] },
+    { name: 'UV→加购率', data: [18.0,17.8,17.5,17.2,17.0,16.8,17.0,17.2,17.0,16.8,16.5,16.2] },
+    { name: '加购→下单率', data: [28,27.5,27,26.5,26,25.8,25.5,25.3,25.0,25.0,25.0,25.0] },
+    { name: '下单→支付率', data: [88,87.5,87.5,88,88.2,88.5,88,88,88.5,88.3,88.5,88.5] }
+];
+let onlineFunnelInstance = null;
+let onlineFunnelTrendInstance = null;
+function renderOnlineFunnel() {
+    if (onlineFunnelInstance) onlineFunnelInstance.dispose();
+    onlineFunnelInstance = echarts.init(document.getElementById('onlineFunnelChart'));
+    onlineFunnelInstance.setOption({
+        tooltip: { trigger: 'item', formatter: '{b}: {c}' },
+        series: [{
+            type: 'funnel',
+            left: '10%', right: '10%', top: 10, bottom: 10,
+            width: '80%',
+            sort: 'descending',
+            gap: 4,
+            label: { show: true, position: 'inside', formatter: '{b}\n{c}', fontSize: 13, fontWeight: 600 },
+            itemStyle: { borderWidth: 2, borderColor: '#fff' },
+            data: onlineFunnelSteps,
+            emphasis: { label: { fontSize: 15 } }
+        }]
+    });
+    onlineFunnelInstance.on('click', function (params) {
+        let idx = params.dataIndex;
+        if (idx > 0) renderOnlineFunnelTrend(idx - 1);
+    });
+}
+function renderOnlineFunnelTrend(trendIdx) {
+    if (onlineFunnelTrendInstance) onlineFunnelTrendInstance.dispose();
+    onlineFunnelTrendInstance = echarts.init(document.getElementById('onlineFunnelTrendChart'));
+    let t = onlineFunnelTrends[trendIdx];
+    onlineFunnelTrendInstance.setOption({
+        tooltip: { trigger: 'axis', formatter: function(p){ return p[0].name + '<br/>' + p[0].seriesName + ': ' + p[0].value + '%'; } },
+        legend: { data: [t.name], top: 5 },
+        grid: { top: 40, bottom: 30, left: 50, right: 20 },
+        xAxis: { type: 'category', data: months },
+        yAxis: { type: 'value', axisLabel: { formatter: '{value}%' } },
+        series: [{
+            name: t.name, type: 'line', data: t.data, smooth: true,
+            lineStyle: { width: 3, color: '#2b5f8a' },
+            itemStyle: { color: '#2b5f8a' },
+            areaStyle: { color: 'rgba(43,95,138,0.1)' },
+            markPoint: { data: [{ type: 'max', name: '最高' }, { type: 'min', name: '最低' }] }
+        }]
+    });
+}
+
+// ===================== 线上明细表格 =====================
+const onlineDetailRows = [
+    { type:'total', name:'合计', pv:'420.49万(100%)', uv:'73.57万(100%)', payRate:'3.84%', avgAmt:'¥6,944', avgQty:'1.52', avgDur:'102s', cost:'682万', brandPub:'49' },
+    // 推广渠道
+    { type:'sub', name:'📢 推广渠道' },
+    { type:'item', name:'推广-微信', pv:'58.9万(14.0%)', uv:'10.3万(14.0%)', payRate:'4.2%', avgAmt:'¥7,200', avgQty:'1.6', avgDur:'108s', cost:'120万', brandPub:'-' },
+    { type:'item', name:'推广-小红书', pv:'84.1万(20.0%)', uv:'14.7万(20.0%)', payRate:'3.8%', avgAmt:'¥6,500', avgQty:'1.45', avgDur:'95s', cost:'180万', brandPub:'-' },
+    { type:'item', name:'推广-抖音', pv:'126.5万(30.1%)', uv:'22.1万(30.0%)', payRate:'2.9%', avgAmt:'¥5,800', avgQty:'1.3', avgDur:'85s', cost:'382万', brandPub:'-' },
+    // 运营渠道
+    { type:'sub', name:'📝 运营渠道' },
+    { type:'item', name:'运营-抖音', pv:'42.1万(10.0%)', uv:'7.5万(10.2%)', payRate:'3.5%', avgAmt:'¥6,200', avgQty:'1.4', avgDur:'110s', cost:'-', brandPub:'20' },
+    { type:'item', name:'运营-小红书', pv:'14.7万(3.5%)', uv:'2.6万(3.5%)', payRate:'4.5%', avgAmt:'¥7,800', avgQty:'1.7', avgDur:'120s', cost:'-', brandPub:'14' },
+    { type:'item', name:'运营-私域', pv:'6.3万(1.5%)', uv:'1.1万(1.5%)', payRate:'5.2%', avgAmt:'¥8,500', avgQty:'1.8', avgDur:'135s', cost:'-', brandPub:'15' },
+    // 自然渠道
+    { type:'sub', name:'🌿 自然渠道' },
+    { type:'item', name:'自然搜索', pv:'42.1万(10.0%)', uv:'9.2万(12.5%)', payRate:'4.8%', avgAmt:'¥7,500', avgQty:'1.6', avgDur:'115s', cost:'0', brandPub:'-' },
+    { type:'item', name:'直接访问', pv:'21.1万(5.0%)', uv:'6.0万(8.2%)', payRate:'5.5%', avgAmt:'¥8,200', avgQty:'1.7', avgDur:'130s', cost:'0', brandPub:'-' },
+];
+function renderOnlineTable() {
+    let html = '';
+    onlineDetailRows.forEach(r => {
+        if (r.type === 'total') {
+            html += '<tr class="row-total"><td><strong>' + r.name + '</strong></td><td>' + r.pv + '</td><td>' + r.uv + '</td><td>' + r.payRate + '</td><td>' + r.avgAmt + '</td><td>' + r.avgQty + '</td><td>' + r.avgDur + '</td><td>' + r.cost + '</td><td>' + r.brandPub + '</td></tr>';
+        } else if (r.type === 'sub') {
+            html += '<tr class="row-sub"><td colspan="9" style="background:#f5f8fc;padding:8px 12px;font-weight:600;font-size:13px;">' + r.name + '</td></tr>';
+        } else {
+            html += '<tr class="clickable-row" onclick="alert(\'下钻: ' + r.name + '\')"><td>' + r.name + '</td><td>' + r.pv + '</td><td>' + r.uv + '</td><td>' + r.payRate + '</td><td>' + r.avgAmt + '</td><td>' + r.avgQty + '</td><td>' + r.avgDur + '</td><td>' + r.cost + '</td><td>' + r.brandPub + '</td></tr>';
+        }
+    });
+    document.getElementById('onlineTableBody').innerHTML = html;
+}
+
+// ===================== 线下指标卡数据 =====================
+const offlineKpiData = [
+    { id:'passBy', title:'过店客流', value:'28.0万', sub:'环比:-1.5% 同比:-5.2%',
+      curr:[30000,29800,29500,29200,29000,28800,28500,28300,28200,28100,28050,28000],
+      last:[32000,31800,31500,31200,31000,30800,30500,30200,30000,29800,29600,29500] },
+    { id:'enter', title:'进店客流', value:'4.70万', sub:'环比:-4.1% 同比:-8.5%',
+      curr:[5200,5100,5000,4950,4900,4850,4800,4750,4720,4710,4705,4700],
+      last:[5800,5700,5600,5550,5500,5400,5350,5300,5250,5200,5180,5150] },
+    { id:'enterRate', title:'进店率', value:'16.8%', sub:'环比:-0.5pp 同比:-1.2pp',
+      curr:[17.3,17.1,16.9,16.9,16.9,16.8,16.8,16.8,16.7,16.7,16.8,16.8],
+      last:[18.1,17.9,17.8,17.8,17.7,17.5,17.5,17.5,17.5,17.5,17.5,17.5] },
+    { id:'payRateOffline', title:'支付转化率', value:'20.2%', sub:'环比:+0.5pp 同比:-1.0pp',
+      curr:[19.0,19.2,19.4,19.5,19.6,19.8,19.9,20.0,20.1,20.1,20.2,20.2],
+      last:[21.5,21.3,21.2,21.0,21.0,20.8,20.7,20.5,20.5,20.4,20.3,20.2] },
+    { id:'booking', title:'预约数', value:'1,850', sub:'环比:+3.2% 同比:-5.0%',
+      curr:[1600,1620,1650,1680,1700,1720,1740,1760,1780,1800,1825,1850],
+      last:[2000,1980,1960,1950,1940,1920,1910,1900,1890,1880,1870,1860] },
+    { id:'avgDurationOffline', title:'平均停留时长', value:'18.5min', sub:'环比:-0.3min 同比:-1.2min',
+      curr:[20.5,20.2,19.8,19.5,19.3,19.1,18.9,18.8,18.7,18.6,18.5,18.5],
+      last:[22.0,21.8,21.5,21.2,21.0,20.8,20.5,20.3,20.0,19.8,19.7,19.7] }
+];
+
+// ===================== 线下趋势图 =====================
+let offlineTrendChartInstance = null;
+function renderOfflineKpis() {
+    let grid = document.getElementById('offlineKpiGrid');
+    grid.innerHTML = offlineKpiData.map((m, i) =>
+        '<div class="kpi-card' + (i === 0 ? ' active' : '') + '" data-idx="' + i + '" onclick="selectOfflineKpi(this,' + i + ')">' +
+        '<div class="kpi-title">' + m.title + '</div>' +
+        '<div class="kpi-value">' + m.value + '</div>' +
+        '<div class="kpi-sub">' + m.sub + '</div>' +
+        '</div>'
+    ).join('');
+    renderOfflineTrend(0);
+}
+function selectOfflineKpi(el, idx) {
+    document.querySelectorAll('#offlineKpiGrid .kpi-card').forEach(c => c.classList.remove('active'));
+    el.classList.add('active');
+    renderOfflineTrend(idx);
+}
+function renderOfflineTrend(idx) {
+    let m = offlineKpiData[idx];
+    document.getElementById('offlineTrendLabel').innerText = '当前: ' + m.title;
+    if (offlineTrendChartInstance) offlineTrendChartInstance.dispose();
+    offlineTrendChartInstance = echarts.init(document.getElementById('offlineTrendChart'));
+    offlineTrendChartInstance.setOption({
+        tooltip: { trigger: 'axis' },
+        legend: { data: [m.title + ' (本期)', m.title + ' (去年同期)'], top: 5 },
+        grid: { top: 40, bottom: 30, left: 50, right: 20 },
+        xAxis: { type: 'category', data: months },
+        yAxis: { type: 'value' },
+        series: [
+            { name: m.title + ' (本期)', type: 'line', data: m.curr, smooth: true, lineStyle: { width: 3 }, itemStyle: { color: '#e07c3a' }, areaStyle: { color: 'rgba(224,124,58,0.06)' } },
+            { name: m.title + ' (去年同期)', type: 'line', data: m.last, smooth: true, lineStyle: { type: 'dashed', width: 2 }, itemStyle: { color: '#c4a882' } }
+        ]
+    });
+}
+
+// ===================== 线下漏斗 =====================
+const offlineFunnelSteps = [
+    { name: '过店客流', value: 28000, color: '#e07c3a' },
+    { name: '进店客流', value: 4700, color: '#d4884f' },
+    { name: '接待客流', value: 3800, color: '#c89464' },
+    { name: '咨询客流', value: 2600, color: '#bca079' },
+    { name: '成交客流', value: 950, color: '#d4a574' }
+];
+const offlineFunnelTrends = [
+    { name: '进店率', data: [17.3,17.1,16.9,16.9,16.9,16.8,16.8,16.8,16.7,16.7,16.8,16.8] },
+    { name: '接待率(接待/进店)', data: [80.8,80.4,80.0,80.0,80.0,80.0,80.0,80.0,80.0,80.0,80.0,80.0] },
+    { name: '咨询率(咨询/接待)', data: [68.4,68.5,68.5,68.6,68.5,68.5,68.4,68.5,68.5,68.5,68.5,68.5] },
+    { name: '成交率(成交/咨询)', data: [36.5,36.5,36.5,36.5,36.5,36.5,36.5,36.5,36.5,36.5,36.5,36.5] }
+];
+let offlineFunnelInstance = null;
+let offlineFunnelTrendInstance = null;
+function renderOfflineFunnel() {
+    if (offlineFunnelInstance) offlineFunnelInstance.dispose();
+    offlineFunnelInstance = echarts.init(document.getElementById('offlineFunnelChart'));
+    offlineFunnelInstance.setOption({
+        tooltip: { trigger: 'item', formatter: '{b}: {c}' },
+        series: [{
+            type: 'funnel',
+            left: '10%', right: '10%', top: 10, bottom: 10,
+            width: '80%',
+            sort: 'descending',
+            gap: 4,
+            label: { show: true, position: 'inside', formatter: '{b}\n{c}', fontSize: 13, fontWeight: 600 },
+            itemStyle: { borderWidth: 2, borderColor: '#fff' },
+            data: offlineFunnelSteps,
+            emphasis: { label: { fontSize: 15 } }
+        }]
+    });
+    offlineFunnelInstance.on('click', function (params) {
+        let idx = params.dataIndex;
+        if (idx > 0) renderOfflineFunnelTrend(idx - 1);
+    });
+}
+function renderOfflineFunnelTrend(trendIdx) {
+    if (offlineFunnelTrendInstance) offlineFunnelTrendInstance.dispose();
+    offlineFunnelTrendInstance = echarts.init(document.getElementById('offlineFunnelTrendChart'));
+    let t = offlineFunnelTrends[trendIdx];
+    offlineFunnelTrendInstance.setOption({
+        tooltip: { trigger: 'axis', formatter: function(p){ return p[0].name + '<br/>' + p[0].seriesName + ': ' + p[0].value + '%'; } },
+        legend: { data: [t.name], top: 5 },
+        grid: { top: 40, bottom: 30, left: 50, right: 20 },
+        xAxis: { type: 'category', data: months },
+        yAxis: { type: 'value', axisLabel: { formatter: '{value}%' } },
+        series: [{
+            name: t.name, type: 'line', data: t.data, smooth: true,
+            lineStyle: { width: 3, color: '#e07c3a' },
+            itemStyle: { color: '#e07c3a' },
+            areaStyle: { color: 'rgba(224,124,58,0.1)' },
+            markPoint: { data: [{ type: 'max', name: '最高' }, { type: 'min', name: '最低' }] }
+        }]
+    });
+}
+
+// ===================== 线下明细表格 =====================
+const offlineDetailRows = [
+    { region:'华南区', passBy:'72,000', enter:'11,500', enterRate:'16.0%', receive:'9,200', consult:'6,200', payRate:'19.5%', booking:'480', customers:'1,210', amount:'3,850万' },
+    { region:'华北区', passBy:'65,000', enter:'11,200', enterRate:'17.2%', receive:'9,100', consult:'6,100', payRate:'20.8%', booking:'420', customers:'1,270', amount:'3,200万' },
+    { region:'华东区', passBy:'55,000', enter:'9,800', enterRate:'17.8%', receive:'8,000', consult:'5,500', payRate:'21.0%', booking:'350', customers:'1,155', amount:'2,650万' },
+    { region:'西南区', passBy:'42,000', enter:'7,200', enterRate:'17.1%', receive:'5,800', consult:'3,900', payRate:'20.5%', booking:'280', customers:'799', amount:'1,950万' },
+    { region:'华中区', passBy:'28,000', enter:'4,800', enterRate:'17.1%', receive:'3,900', consult:'2,600', payRate:'19.8%', booking:'180', customers:'515', amount:'1,250万' },
+    { region:'西北区', passBy:'12,000', enter:'2,100', enterRate:'17.5%', receive:'1,700', consult:'1,150', payRate:'20.0%', booking:'80', customers:'230', amount:'580万' },
+    { region:'东北区', passBy:'6,000', enter:'1,000', enterRate:'16.7%', receive:'800', consult:'550', payRate:'18.5%', booking:'60', customers:'102', amount:'280万' },
+];
+function renderOfflineTable() {
+    let totalPassBy = offlineDetailRows.reduce((s,r) => s + parseInt(r.passBy.replace(/,/g,'')), 0);
+    let totalEnter = offlineDetailRows.reduce((s,r) => s + parseInt(r.enter.replace(/,/g,'')), 0);
+    let totalReceive = offlineDetailRows.reduce((s,r) => s + parseInt(r.receive.replace(/,/g,'')), 0);
+    let totalConsult = offlineDetailRows.reduce((s,r) => s + parseInt(r.consult.replace(/,/g,'')), 0);
+    let totalBooking = offlineDetailRows.reduce((s,r) => s + parseInt(r.booking.replace(/,/g,'')), 0);
+    let totalCustomers = offlineDetailRows.reduce((s,r) => s + parseInt(r.customers.replace(/,/g,'')), 0);
+
+    let html = '';
+    offlineDetailRows.forEach(r => {
+        html += '<tr class="clickable-row" onclick="alert(\'下钻: ' + r.region + '\')"><td>' + r.region + '</td><td>' + r.passBy + '</td><td>' + r.enter + '</td><td>' + r.enterRate + '</td><td>' + r.receive + '</td><td>' + r.consult + '</td><td>' + r.payRate + '</td><td>' + r.booking + '</td><td>' + r.customers + '</td><td>' + r.amount + '</td></tr>';
+    });
+    // 合计行
+    html += '<tr class="row-total"><td><strong>合计</strong></td><td>' + totalPassBy.toLocaleString() + '</td><td>' + totalEnter.toLocaleString() + '</td><td>' + (totalEnter/totalPassBy*100).toFixed(1) + '%</td><td>' + totalReceive.toLocaleString() + '</td><td>' + totalConsult.toLocaleString() + '</td><td>20.2%</td><td>' + totalBooking.toLocaleString() + '</td><td>' + totalCustomers.toLocaleString() + '</td><td>13,760万</td></tr>';
+    document.getElementById('offlineTableBody').innerHTML = html;
+}
+
+// ===================== 窗口resize =====================
+window.addEventListener('resize', function () {
+    if (onlineTrendChartInstance) onlineTrendChartInstance.resize();
+    if (onlineFunnelInstance) onlineFunnelInstance.resize();
+    if (onlineFunnelTrendInstance) onlineFunnelTrendInstance.resize();
+    if (offlineTrendChartInstance) offlineTrendChartInstance.resize();
+    if (offlineFunnelInstance) offlineFunnelInstance.resize();
+    if (offlineFunnelTrendInstance) offlineFunnelTrendInstance.resize();
+});
+
+// ===================== 初始化 =====================
+renderOnlineKpis();
+renderOnlineTable();
+renderOnlineFunnel();
+renderOnlineFunnelTrend(0);
+renderOfflineKpis();
+renderOfflineTable();
+</script>
+</body>
+</html>

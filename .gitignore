@@ -1,0 +1,13 @@
+# Build artifacts
+*.pyc
+__pycache__/
+*.tmp
+
+# OS files
+Thumbs.db
+.DS_Store
+desktop.ini
+
+# IDE
+.vscode/
+.idea/
